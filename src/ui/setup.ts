@@ -11,6 +11,11 @@ export interface Deck {
   /** Decides which side of the mix slider the deck's cards fall on. */
   kind: Pool
   visibility: 'public' | 'private'
+  /**
+   * What the device's codes allow for this deck: `edit` also lets the holder change it (T6).
+   * Absent when no code covers the deck.
+   */
+  role?: 'play' | 'edit'
   cards: readonly Card[]
 }
 

@@ -4,7 +4,8 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { serve, type ServerType } from '@hono/node-server'
-import { createApp } from './app.ts'
+import { getConnInfo } from '@hono/node-server/conninfo'
+import { createApp, type AppOptions } from './app.ts'
 import { migrate, type Migration } from './migrate.ts'
 import { openSqlite, type LocalDatabase } from './sqlite.ts'
 
@@ -37,15 +38,15 @@ export interface LocalServer {
   close(): Promise<void>
 }
 
-/** Serves the API over a database on this machine until `close` is called. */
-export function serveLocal(options: {
-  db: LocalDatabase
-  port: number
-  hostname?: string
-  origins: readonly string[]
-}): Promise<LocalServer> {
-  const { db, port, hostname = '127.0.0.1', origins } = options
-  const app = createApp({ db, origins })
+/**
+ * Serves the API over a database on this machine until `close` is called. The rate limit counts
+ * by the address of the connection, unless `ipHeader` names a header set by a proxy in front.
+ */
+export function serveLocal(
+  options: Omit<AppOptions, 'clientAddress' | 'db'> & { db: LocalDatabase; port: number; hostname?: string },
+): Promise<LocalServer> {
+  const { port, hostname = '127.0.0.1', ...appOptions } = options
+  const app = createApp({ ...appOptions, clientAddress: (c) => getConnInfo(c).remote.address })
   return new Promise((resolve, reject) => {
     const server: ServerType = serve({ fetch: app.fetch, port, hostname }, (info) => {
       resolve({

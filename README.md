@@ -45,16 +45,42 @@ The client reads the API when it is built with `VITE_API_URL` set, and plays the
 decks when it is not. A production build against the local API:
 `VITE_API_URL=http://127.0.0.1:8787 npm run build && npm run preview`.
 
-- `GET /decks` lists the public decks: `{ decks: [{ id, name, visibility, kind }] }`.
-- `GET /decks/:id/cards` gives a public deck's cards: `{ cards: [{ id, title, reveal?, year,
-  month?, day?, source? }] }`. A field that is empty in the database is left out, never sent as
-  null. An unknown deck and a private one both get 404 `{ "error": "not_found" }`.
-- Private decks are never returned. Codes that open them come in T5. The fixture family deck is
-  private, so it is seeded but not served.
-- The API is read only. The schema is in `api/migrations/` and is applied on start and on seed.
-- Settings: `API_PORT` (8787), `API_HOST` (127.0.0.1), `API_DB` (`api/local.sqlite`) and
-  `API_ORIGINS`, a comma-separated list of web origins allowed to call it. The default allows
-  `https://kilars.github.io` and the local client on ports 5173 and 4173.
+- `GET /decks` lists the public decks, and the private decks the codes in the `Tidslinje-Codes` header
+  open: `{ decks: [{ id, name, visibility, kind, role? }], invalidCodes?, limited? }`.
+  `invalidCodes` are codes that open nothing, which the device forgets; `limited` means the codes
+  were not checked this time because of too many failed attempts.
+- `GET /decks/:id/cards` gives a deck's cards: `{ cards: [{ id, title, description?, reveal?,
+  year, month?, day?, source? }] }`. A private deck needs a code for it in `Tidslinje-Codes`. A field that
+  is empty in the database is left out, never sent as null. An unknown deck and a private one
+  without its code both get 404 `{ "error": "not_found" }`.
+- `POST /codes/check` with `{ "code": "…" }` says what a code opens: `{ role, decks }`, or 403
+  when it opens nothing. After ten failed codes in fifteen minutes a client gets 429 for a while.
+- Codes are stored only as keyed hashes (ADR 0003). The key, the pepper, is `API_PEPPER`; locally
+  the npm scripts use a dev pepper from the repo, which opens nothing anywhere else.
+  `npm run api:seed` stores a test play code for the private fixture deck "Vennegjengen Testesen"
+  and prints it.
+- In the app, five quick taps on the title on the start screen open the code field.
+- The schema is in `api/migrations/` and is applied on start and on seed.
+- Settings: `API_PORT` (8787), `API_HOST` (127.0.0.1), `API_DB` (`api/local.sqlite`),
+  `API_ORIGINS`, a comma-separated list of web origins allowed to call it (the default allows
+  `https://kilars.github.io` and the local client on ports 5173 and 4173), `API_PEPPER`, and
+  `API_IP_HEADER` behind a proxy that sets the client's address.
+
+### Codes
+
+`npm run codes -- <command>` makes, lists, revokes and replaces codes; with no command it prints
+the usage. A new code is printed once and stored only as its hash.
+
+```sh
+npm run codes -- create --role play --deck vennegjengen-testesen --label "Til Kåre"
+npm run codes -- create --role edit --all --label "Master"
+npm run codes -- list
+npm run codes -- revoke 3
+```
+
+For the hosted database, set `API_DB=remote`. It then needs the Worker's pepper as `API_PEPPER`
+and the Cloudflare token and account, in the environment or in `.env`, and runs each step through
+wrangler.
 
 ## Hosted API
 
@@ -64,6 +90,13 @@ The live API is a Cloudflare Worker over D1 (ADR 0007): https://tidslinje-api.ki
 new files in `api/migrations/` to D1, deploys the Worker, and then builds the site with
 `VITE_API_URL` set to it. It needs the secrets `CLOUDFLARE_API_TOKEN` and
 `CLOUDFLARE_ACCOUNT_ID` on the `github-pages` environment.
+
+The Worker hashes codes with the secret `API_PEPPER`, which is set once by hand and never in the
+repo; without it the Worker answers nothing. Keep the same value in `.env` for `npm run codes`:
+
+```sh
+npx wrangler@4.156.0 secret put API_PEPPER     # paste a random value of 32 characters or more
+```
 
 By hand, with those two set in the environment:
 

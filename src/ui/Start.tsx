@@ -1,5 +1,7 @@
-import { useId } from 'react'
+import { useId, useRef, useState } from 'react'
+import type { CodeOutcome } from '../data/useDecks.ts'
 import type { Precision } from '../game/index.ts'
+import { CodeEntry } from './CodeEntry.tsx'
 import { LogoMark, MinusIcon, PlusIcon } from './icons.tsx'
 import type { Settings } from './settings.ts'
 import {
@@ -14,6 +16,7 @@ import {
   toggleDeck,
   type Deck,
 } from './setup.ts'
+import { tapCounter } from './taps.ts'
 import { mixText, precisionNote } from './text.ts'
 import './start.css'
 
@@ -22,6 +25,8 @@ interface StartProps {
   settings: Settings
   onChange: (next: Settings) => void
   onStart: () => void
+  /** Checks a code from the hidden code field. */
+  onCode: (code: string) => Promise<CodeOutcome>
 }
 
 const PRECISIONS: { value: Precision; label: string }[] = [
@@ -30,9 +35,15 @@ const PRECISIONS: { value: Precision; label: string }[] = [
   { value: 'day', label: 'Dag' },
 ]
 
-/** The start screen: which decks, how much of each kind, how many cards to win, how strict. */
-export function Start({ decks, settings, onChange, onStart }: StartProps) {
+/**
+ * The start screen: which decks, how much of each kind, how many cards to win, how strict. Five
+ * quick taps on the title open the code field (ADR 0003); the title stays a plain heading, with no
+ * tab stop and nothing that shows it can be tapped.
+ */
+export function Start({ decks, settings, onChange, onStart, onCode }: StartProps) {
   const id = useId()
+  const taps = useRef(tapCounter())
+  const [entering, setEntering] = useState(false)
   const cardCount = cardsInPlay(decks, settings).length
   const playable = canPlay(cardCount)
   const kind = mixKind(decks, settings)
@@ -44,7 +55,14 @@ export function Start({ decks, settings, onChange, onStart }: StartProps) {
       <header className="tl-start__hode">
         <div className="tl-start__merke">
           <LogoMark />
-          <h1 className="tl-start__tittel">Tidslinje</h1>
+          <h1
+            className="tl-start__tittel"
+            onClick={() => {
+              if (taps.current.tap(Date.now())) setEntering(true)
+            }}
+          >
+            Tidslinje
+          </h1>
         </div>
         <p className="tl-start__ingress">Legg kortene i riktig rekkefølge. Lås inn før det glipper.</p>
       </header>
@@ -161,6 +179,7 @@ export function Start({ decks, settings, onChange, onStart }: StartProps) {
           Spill
         </button>
       </div>
+      {entering && <CodeEntry onSubmit={onCode} onClose={() => setEntering(false)} />}
     </main>
   )
 }

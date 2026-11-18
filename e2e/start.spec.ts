@@ -69,7 +69,7 @@ test('P1: the app opens on the start screen and "Spill" starts a game with the h
 test('the start screen shows the defaults: every deck, half personal, 10 cards, by year', async ({ page }) => {
   await expect(deckBox(page, 'Historie')).toBeChecked()
   await expect(deckBox(page, 'Familien Testesen')).toBeChecked()
-  await expect(page.locator('.tl-stokk')).toHaveText(['HistorieFelles', 'Familien TestesenPrivat'])
+  await expect(page.locator('.tl-stokk')).toHaveText(['HistorieFelles', 'Familien TestesenFelles'])
   await expect(slider(page)).toHaveValue('50')
   await expect(slider(page)).toHaveAttribute('aria-valuetext', '50 % personlige kort')
   await expect(page.locator('.tl-blanding__verdi')).toHaveText('50 % personlige kort')

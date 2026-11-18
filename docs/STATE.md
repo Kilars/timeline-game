@@ -24,14 +24,15 @@ T7 started on 2026-11-15 at Lars's request: `node api/history-import.ts --push` 
 
 On 2026-11-18, at Lars's request (ideas from 2026-11-17), cards got a description: shown under the title on the card in hand and on the opened card, never giving the date away (migration `0002_card_descriptions.sql`, ADR 0006 update). Births and deaths are no longer fetched; about 300 hand-written cards (`api/src/history-milestones.ts`: inventions, discoveries, works, achievements, events, and the few deaths that are events) take their place, each date checked against Wikidata and the Wikipedia intro. Every Wikidata card has a description in `api/src/history-descriptions.ts`, or is left out. The curation can now correct dates. The same change fixed CI, red on main since `331b267` because `api/history-import.ts` lacked three imports.
 
+T5 is done (2026-11-18): private decks open only for a code. Codes are stored as keyed hashes with a pepper (`API_PEPPER`; a Worker secret on the host, a dev pepper from the repo locally). `GET /decks` and the cards route read codes from the `Tidslinje-Codes` header; `POST /codes/check` says what a code opens; ten failed codes in fifteen minutes lock a client out for a while, counted in the database (`0003_codes.sql`). Five quick taps on the start screen's title open one text field for pasting a code; the device remembers its codes and forgets those the server says open nothing. `npm run codes` makes, lists, revokes and replaces codes, locally or on D1 with `API_DB=remote`. The fixture has a public fictional family deck and a private fictional friends deck. No reviewer subagent ran; the orchestrator played it at 360 and 390 wide and added an end-to-end test of code entry against the API.
+
 Notes for coming tasks:
 
-- T5: `codes.hash` is a unique lookup hash, so short play codes need a server-side pepper: a Worker secret (`wrangler secret put`), never in the repo.
-- T5: a new migration file is applied to D1 by CI on push; test it locally first.
-- T5: code entry per ADR 0003 as updated 2026-11-15: no feedback on the taps, one text field made for pasting a long code.
 - T8: add a health route for the host's checks.
 
 ## Waiting on Lars
+
+0. **Worker secret for T5:** the T5 commit is on the local branch `t5-codes`, not pushed: the Worker refuses to answer without `API_PEPPER`, so the secret must be set first (`npx wrangler@4.156.0 secret put API_PEPPER`, and the same value in `.env`). Then push the branch to main.
 
 1. **Backend:** deployed 2026-11-15 on Cloudflare Workers + D1 (ADR 0007). The API answered from Lars's laptop on the home network, so Nettvern does not block `workers.dev` there; phones on mobile data are untested.
 2. **Design handoff:** arrived on Lars's private Design canvas on 2026-11-15 (16 artboards: seven screens, dark mode, the game at 1280, card states, tokens, motion, developer handoff). Lars has not said it is final; if it changes, T9 picks up the differences. The canvas link is kept out of this public repo; the orchestrator session has it. Before T9, fetch the artboards into the git-ignored folder `design-handoff/`.
@@ -39,7 +40,7 @@ Notes for coming tasks:
 
 ## Next task
 
-T5: codes. Build it in the design (board "6 Code entry", `design-handoff/CodeEntry.dc.html`).
+T6: the editor.
 
 ## Backlog
 
@@ -50,7 +51,7 @@ T5: codes. Build it in the design (board "6 Code entry", `design-handoff/CodeEnt
 | T2 | Game screen on the fixture deck: vertical timeline, tap a gap, reveal, draw another or lock in, miss feedback, result screen with personal best; all colours, fonts and spacing in one theme file | `npm run play` completes a full game; stories P2 to P6, P11 | Done 2026-11-15 |
 | T3 | Start screen: deck ticks, mix slider, target, judging precision, remembered settings | Stories P1, P7, P8, P12 | Done 2026-11-15 |
 | T4 | API and local database: schema, read endpoints for decks and cards, seed script, client reads from the API | The game runs locally against the API; fixture deck still used in tests | Done 2026-11-15 |
-| T5 | Codes: private decks, play codes, hidden code entry, hashed storage, rate limit | Stories P10, O2 to O4, O6; a test proves a private deck is not returned without its code | Not started |
+| T5 | Codes: private decks, play codes, hidden code entry, hashed storage, rate limit | Stories P10, O2 to O4, O6; a test proves a private deck is not returned without its code | Done 2026-11-18 |
 | T6 | Editor: edit codes, add, change and delete cards, create decks | Stories A1 to A4, O1 | Not started |
 | T7 | History import: Wikidata query script, AI curation to about 1000 Norwegian cards, load into the database | Story O5; a sample of 50 cards checked against Wikidata by the reviewer | Not started |
 | T8 | Backend deploy to Cloudflare Workers + D1 (ADR 0007) | The live site plays against the hosted backend from a phone | Waits on Lars's Cloudflare account and yes |

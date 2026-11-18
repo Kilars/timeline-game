@@ -7,8 +7,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { build, preview, type PreviewServer } from 'vite'
+import { DEV_PEPPER } from '../api/src/config.ts'
 import { openLocalDatabase, serveLocal, type LocalServer } from '../api/src/local.ts'
-import { seedDecks } from '../api/src/seed.ts'
+import { DEV_PLAY_CODE, seedDecks, seedDevCode } from '../api/src/seed.ts'
 import type { LocalDatabase } from '../api/src/sqlite.ts'
 import { fixtureDecks } from '../src/fixtures/cards.ts'
 import { cardInHand, cardsOnLine, lineCards, lockIn, playButton, placeCorrectly, seeResult, startGame } from './helpers.ts'
@@ -31,7 +32,8 @@ test.beforeAll(async () => {
   test.setTimeout(120_000)
   db = await openLocalDatabase(':memory:')
   await seedDecks(db, fixtureDecks)
-  api = await serveLocal({ db, port: apiPort, origins: [clientOrigin] })
+  await seedDevCode(db, DEV_PEPPER)
+  api = await serveLocal({ db, port: apiPort, origins: [clientOrigin], pepper: DEV_PEPPER })
 
   outDir = await mkdtemp(path.join(os.tmpdir(), 'tidslinje-api-e2e-'))
   // Vite reads VITE_* variables from the environment at build time.
@@ -68,11 +70,36 @@ test('the start screen offers the public decks from the API, and not the private
   page,
 }) => {
   await open(page)
-  await expect(page.getByRole('checkbox')).toHaveCount(1)
+  await expect(page.getByRole('checkbox')).toHaveCount(2)
   await expect(page.getByRole('checkbox', { name: 'Historie' })).toBeChecked()
-  await expect(page.getByText('Familien Testesen')).toHaveCount(0)
-  // Only history is in play, so there is nothing to mix.
-  await expect(page.getByRole('slider', { name: 'Blanding' })).toBeDisabled()
+  await expect(page.getByRole('checkbox', { name: 'Familien Testesen' })).toBeChecked()
+  await expect(page.getByText('Vennegjengen Testesen')).toHaveCount(0)
+})
+
+/** Taps the title five times, which opens the code field, and sends a code. */
+async function enterCode(page: Page, code: string): Promise<void> {
+  const title = page.getByRole('heading', { level: 1 })
+  for (let i = 0; i < 5; i++) await title.click()
+  const dialog = page.getByRole('dialog', { name: 'Skriv inn kode' })
+  await expect(dialog).toBeVisible()
+  await dialog.getByLabel('Kode').fill(code)
+  await dialog.getByRole('button', { name: 'OK' }).click()
+}
+
+test('a good code opens its private deck, and the device remembers it; a wrong one says so', async ({ page }) => {
+  await open(page)
+  await enterCode(page, 'ikke-en-kode')
+  await expect(page.getByRole('alert')).toHaveText('Koden virker ikke.')
+  await page.getByRole('button', { name: 'Avbryt' }).click()
+  await expect(page.getByText('Vennegjengen Testesen')).toHaveCount(0)
+
+  // Pasted with spaces around, as from a message.
+  await enterCode(page, `  ${DEV_PLAY_CODE} `)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('checkbox', { name: 'Vennegjengen Testesen' })).toBeVisible()
+
+  await open(page)
+  await expect(page.getByRole('checkbox', { name: 'Vennegjengen Testesen' })).toBeVisible()
 })
 
 test('a seeded game against the API is played to a win', async ({ page }) => {
@@ -81,7 +108,8 @@ test('a seeded game against the API is played to a win', async ({ page }) => {
   let won = false
   for (let step = 0; step < 30 && !won; step++) {
     const { card, outcome } = await placeCorrectly(page)
-    expect(card.pool).toBe('history')
+    // The private friends deck is never dealt without its code.
+    expect(card.id.startsWith('v-'), card.title).toBe(false)
     if (outcome === 'won') won = true
     else if (outcome === 'deciding') expect(await lockIn(page)).toBe('placing')
     else throw new Error(`Expected "${card.title}" to be correct, got "${outcome}"`)

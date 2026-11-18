@@ -1,5 +1,5 @@
-// The bundled fixture decks: public history and an obviously fictional family.
-// They let the game, the tests and `npm run play` run with no backend.
+// The bundled fixture decks: public history, an obviously fictional family and its equally
+// fictional circle of friends. They let the game, the tests and `npm run play` run with no backend.
 // Real personal cards never go in this file or anywhere else in the repo.
 
 import type { Card } from '../game/index.ts'
@@ -121,6 +121,19 @@ const descriptions: Record<string, string> = {
   'p-bamsefar': 'En liten berner sennenhund fra en gård i Telemark.',
 }
 
+// The Testesen friends do not exist either. This deck is private: the client never shows it from
+// the bundle, and the API serves it only for a code (the seed stores a test code for it).
+const friends: Row[] = [
+  ['v-russetid', 'Vennegjengen Testesen kjøper russebuss', 'Bussen het «Prøveballongen».', 1999, 5],
+  ['v-quiz', 'Kåre Testesen vinner sin første quizkveld', 'Laget het «Vi tester bare».', 2003, 10, 2],
+  ['v-hyttetur', 'Vennegjengen Testesen går seg bort på hyttetur', 'De fant fram etter tre timer.', 2006, 2, 18],
+  ['v-bryllup', 'Ingvild og Kåre Testesen gifter seg', 'Alle i vennegjengen holdt tale.', 2010, 8, 14],
+  ['v-maraton', 'Ingvild Testesen løper sitt første maraton', 'Hun gikk de siste to kilometerne.', 2013, 9],
+  ['v-bandet', 'Vennegjengen Testesen starter band', 'Bandet øvde i en garasje i to år.', 2016],
+  ['v-tur', 'Vennegjengen Testesen sykler rundt Mjøsa', 'Tre punkteringer på én dag.', 2019, 6, 22],
+  ['v-jubileum', 'Vennegjengen Testesen feirer 25 år som venner', 'Med kake fra Tante Petronella.', 2024, 5, 4],
+]
+
 function toCard(pool: Card['pool'], [id, title, reveal, year, month, day]: Row): Card {
   const card: Card = { id, title, reveal, year, pool }
   const description = descriptions[id]
@@ -139,15 +152,26 @@ export const fixtureDecks: Deck[] = [
     cards: history.map((row) => toCard('history', row)),
   },
   {
-    // In the real app a family deck is private and only listed for a device holding its code (T5).
-    // This one is fictional and bundled, so it is listed for everyone.
+    // A real family deck would be private. This one is fictional and bundled, so it is public:
+    // the start screen has a personal deck to show with no backend and no code.
     id: 'familien-testesen',
     name: 'Familien Testesen',
     kind: 'personal',
-    visibility: 'private',
+    visibility: 'public',
     cards: personal.map((row) => toCard('personal', row)),
   },
+  {
+    // Private: listed only by the API, and only for a device holding a code for it.
+    id: 'vennegjengen-testesen',
+    name: 'Vennegjengen Testesen',
+    kind: 'personal',
+    visibility: 'private',
+    cards: friends.map((row) => toCard('personal', row)),
+  },
 ]
+
+/** The decks the client offers when it has no API: the public fixture decks. */
+export const publicFixtureDecks: Deck[] = fixtureDecks.filter((deck) => deck.visibility === 'public')
 
 /** Every fixture card, from every deck. */
 export const fixtureCards: Card[] = fixtureDecks.flatMap((deck) => deck.cards)

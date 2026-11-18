@@ -29,6 +29,12 @@
 .tl-start__tittel {
   font: var(--tl-type-merke);
   letter-spacing: var(--tl-sperring-tett);
+  /* It takes the hidden taps to the code field (Start.tsx), and must not show that it does: no
+     tap highlight, no text selected by a double tap, no zoom. The pointer stays a plain arrow. */
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
 }
 
 .tl-start__ingress,

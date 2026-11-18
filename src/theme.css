@@ -32,6 +32,8 @@
   --tl-type-liten-n: 400 15px/20px var(--tl-font-tekst);
   --tl-type-spill: 800 26px/32px var(--tl-font-tittel); /* "Spill" on the start screen */
   --tl-type-teller: 800 28px/32px var(--tl-font-tittel); /* the target on the start screen, tabular */
+  --tl-type-dialog: 700 20px/26px var(--tl-font-tekst); /* the title of a dialog: "Skriv inn kode" */
+  --tl-type-felt: 400 18px/24px var(--tl-font-tekst); /* text typed in a field; 16px or more, or phones zoom */
   --tl-sperring-knapp: 0.01em; /* "Spill" */
   --tl-sperring: 0.06em; /* small capital labels */
   --tl-sperring-tett: -0.02em;
@@ -55,6 +57,7 @@
   --tl-tapt: #55616a; /* text on a missed or lost card */
   --tl-tapt-flate: #e7ecef; /* face of a missed or lost card */
   --tl-fokus: #0b5cad; /* keyboard focus ring */
+  --tl-slor: rgba(10, 16, 22, 0.55); /* the veil over the screen behind a dialog, light and dark */
 
   /* Shadows: height above the table is the risk signal */
   --tl-skygge-flat: 0 1px 0 rgba(23, 33, 42, 0.1);
@@ -90,7 +93,8 @@
   --tl-knapp-valg: 80px; /* the two choices after a correct placement */
   --tl-knapp-stor: 68px; /* "Spill", "Spill igjen" */
   --tl-knapp-andre: 56px; /* a second button under a large one: "Til start" */
-  --tl-segment: 48px; /* a segment of the precision choice, the target's − and + */
+  --tl-segment: 48px; /* a segment of the precision choice, the target's − and +, a dialog button */
+  --tl-knapp-dialog: 92px; /* narrowest button in a dialog: "Avbryt", "OK" */
   --tl-teller-tall: 52px; /* width of the target between − and + */
   --tl-avkryss: 26px; /* the tick box of a deck */
   --tl-logo-b: 44px; /* the mark beside the name on the start screen */
@@ -124,6 +128,8 @@
   --tl-bredde-panel: 420px; /* hand panel on a wide screen */
   --tl-bredde-panel-min: 340px;
   --tl-bredde-smal: 430px; /* a single column screen, such as the result */
+  --tl-bredde-dialog: 342px; /* widest a dialog gets */
+  --tl-dialog-topp: min(210px, 25dvh); /* from the top of the screen to a dialog, clear of a phone's keyboard */
 
   /* Strokes */
   --tl-strek: 1.5px;

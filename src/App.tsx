@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { apiUrlFrom } from './data/api.ts'
-import { useDecks } from './data/useDecks.ts'
+import { useDecks, type CodeOutcome } from './data/useDecks.ts'
 import { browserStore, recordScore, type ScoreResult } from './ui/bestScore.ts'
 import { Game } from './ui/Game.tsx'
 import { Loading } from './ui/Loading.tsx'
@@ -19,8 +19,10 @@ const apiUrl = apiUrlFrom(import.meta.env.VITE_API_URL)
  * address fixes the first game; every game after it, and every game without it, gets a seed by chance.
  */
 export function App() {
-  const { state: decksState, retry } = useDecks(apiUrl)
-  const [settings, setSettings] = useState(() => loadSettings(browserStore()))
+  /** Where the settings, best scores and codes are kept: localStorage, or null when it is blocked. */
+  const [store] = useState(browserStore)
+  const { state: decksState, retry, enterCode } = useDecks(apiUrl, store)
+  const [settings, setSettings] = useState(() => loadSettings(store))
   /** The seed of the next game. */
   const [seed, setSeed] = useState(() => seedFromSearch(window.location.search) ?? randomSeed())
   /** The game in progress or just ended. Null on the start screen. */
@@ -31,7 +33,7 @@ export function App() {
 
   function changeSettings(next: Settings) {
     setSettings(next)
-    saveSettings(browserStore(), next)
+    saveSettings(store, next)
   }
 
   /** Starts a game with the current settings. Also "Spill igjen": the settings are the same. */
@@ -47,6 +49,16 @@ export function App() {
     window.scrollTo(0, 0)
   }
 
+  /** A good code ticks the decks it opens, also one the player had unticked before. */
+  async function code(text: string): Promise<CodeOutcome> {
+    const outcome = await enterCode(text)
+    if (outcome.status === 'opened') {
+      // The dialog is modal, so the settings cannot have changed while the code was checked.
+      changeSettings({ ...settings, unticked: settings.unticked.filter((deck) => !outcome.deckIds.includes(deck)) })
+    }
+    return outcome
+  }
+
   function toStart() {
     setSession(null)
     setResult(null)
@@ -58,14 +70,16 @@ export function App() {
     if (decksState.status !== 'ready') {
       return <Loading failed={decksState.status === 'failed'} onRetry={retry} />
     }
-    return <Start decks={decksState.decks} settings={settings} onChange={changeSettings} onStart={start} />
+    return (
+      <Start decks={decksState.decks} settings={settings} onChange={changeSettings} onStart={start} onCode={code} />
+    )
   }
 
   const { game } = session
 
   function change(next: Session) {
     if (next.game.phase === 'won' && game.phase !== 'won') {
-      setResult(recordScore(browserStore(), next.game.config.target, next.game.player.turnsUsed))
+      setResult(recordScore(store, next.game.config.target, next.game.player.turnsUsed))
     }
     setSession(next)
   }

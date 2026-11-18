@@ -1,0 +1,97 @@
+/*
+  The code field: a dialog behind the hidden gesture on the start screen (board "6 Code entry").
+  Only variables from theme.css: no raw colours, font sizes, spacing or radii here.
+*/
+
+.tl-kode {
+  width: calc(100% - 2 * var(--tl-rom-6));
+  max-width: var(--tl-bredde-dialog);
+  max-height: none;
+  margin: var(--tl-dialog-topp) auto auto;
+  padding: var(--tl-rom-5);
+  border: 0;
+  border-radius: var(--tl-radius-knapp);
+  background: var(--tl-papir);
+  box-shadow: var(--tl-skygge-hand);
+  color: var(--tl-blekk);
+  font: var(--tl-type-tekst);
+}
+
+.tl-kode::backdrop {
+  background: var(--tl-slor);
+}
+
+.tl-kode__skjema {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tl-rom-3h);
+}
+
+.tl-kode__tittel {
+  font: var(--tl-type-dialog);
+}
+
+.tl-kode__felt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tl-rom-1h);
+}
+
+.tl-kode__etikett {
+  color: var(--tl-blekk-2);
+  font: var(--tl-type-liten-n);
+}
+
+.tl-kode__input {
+  width: 100%;
+  height: var(--tl-felt);
+  margin: 0;
+  padding: 0 var(--tl-rom-3h);
+  border: var(--tl-strek) solid var(--tl-kant);
+  border-radius: var(--tl-radius-liten);
+  background: var(--tl-papir);
+  color: var(--tl-blekk);
+  font: var(--tl-type-felt);
+}
+
+.tl-kode__melding {
+  font: var(--tl-type-liten-n);
+}
+
+.tl-kode__knapper {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--tl-rom-2);
+}
+
+.tl-kode__knapp {
+  min-width: var(--tl-knapp-dialog);
+  height: var(--tl-segment);
+  padding: 0 var(--tl-rom-4);
+  border: 0;
+  border-radius: var(--tl-radius-liten);
+  background: transparent;
+  color: var(--tl-blekk);
+  font: var(--tl-type-tekst-fet);
+  cursor: pointer;
+  transition: transform var(--tl-tid-kort) var(--tl-ease-ut);
+}
+
+.tl-kode__knapp:active:not(:disabled) {
+  transform: scale(var(--tl-trykk-skala));
+}
+
+.tl-kode__knapp[data-farge='last'] {
+  background: var(--tl-last);
+  color: var(--tl-pa-last);
+}
+
+.tl-kode__knapp:disabled {
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tl-kode__knapp {
+    transition: none;
+  }
+}

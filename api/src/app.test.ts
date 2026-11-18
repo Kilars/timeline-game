@@ -3,7 +3,7 @@ import { fixtureDecks } from '../../src/fixtures/cards.ts'
 import { createApp } from './app.ts'
 import { openLocalDatabase, serveLocal } from './local.ts'
 import type { LocalDatabase } from './sqlite.ts'
-import { secretDeck, seededApp, testOrigin } from './test-helpers.ts'
+import { secretDeck, seededApp, testOrigin, testPepper } from './test-helpers.ts'
 import type { CardJson, DeckJson } from './types.ts'
 
 let db: LocalDatabase | undefined
@@ -16,8 +16,8 @@ async function api(extra = [secretDeck]) {
 }
 
 const historyDeck = fixtureDecks.find((deck) => deck.id === 'historie')
-const familyDeck = fixtureDecks.find((deck) => deck.id === 'familien-testesen')
-if (!historyDeck || !familyDeck) throw new Error('The fixture should have a history and a family deck')
+const friendsDeck = fixtureDecks.find((deck) => deck.id === 'vennegjengen-testesen')
+if (!historyDeck || !friendsDeck) throw new Error('The fixture should have a history deck and a private friends deck')
 
 describe('GET /decks', () => {
   it('lists the public decks with their id, name, visibility and kind', async () => {
@@ -26,13 +26,16 @@ describe('GET /decks', () => {
     expect(response.headers.get('content-type')).toMatch(/^application\/json/)
     const body = (await response.json()) as { decks: DeckJson[] }
     expect(body).toEqual({
-      decks: [{ id: 'historie', name: 'Historie', visibility: 'public', kind: 'history' }],
+      decks: [
+        { id: 'historie', name: 'Historie', visibility: 'public', kind: 'history' },
+        { id: 'familien-testesen', name: 'Familien Testesen', visibility: 'public', kind: 'personal' },
+      ],
     })
   })
 
   it('never lists a private deck', async () => {
     const text = await (await (await api()).request('/decks')).text()
-    for (const deck of [secretDeck, familyDeck]) {
+    for (const deck of [secretDeck, friendsDeck]) {
       expect(text).not.toContain(deck.id)
       expect(text).not.toContain(deck.name)
     }
@@ -44,12 +47,12 @@ describe('GET /decks', () => {
       { id: 'a', name: 'Appelsiner', kind: 'personal', visibility: 'public', cards: [] },
     ])
     const body = (await (await app.request('/decks')).json()) as { decks: DeckJson[] }
-    expect(body.decks.map((deck) => deck.id)).toEqual(['historie', 'a', 'b'])
+    expect(body.decks.map((deck) => deck.id)).toEqual(['historie', 'a', 'b', 'familien-testesen'])
   })
 
   it('lists nothing from an empty database', async () => {
     db = await openLocalDatabase(':memory:')
-    const response = await createApp({ db, origins: [] }).request('/decks')
+    const response = await createApp({ db, origins: [], pepper: testPepper }).request('/decks')
     expect(await response.json()).toEqual({ decks: [] })
   })
 })
@@ -127,7 +130,7 @@ describe('GET /decks/:id/cards', () => {
     const unknownBody = await unknown.text()
     expect(JSON.parse(unknownBody)).toEqual({ error: 'not_found' })
 
-    for (const deck of [secretDeck, familyDeck]) {
+    for (const deck of [secretDeck, friendsDeck]) {
       const response = await app.request(`/decks/${deck.id}/cards`)
       expect(response.status, deck.id).toBe(404)
       const text = await response.text()
@@ -144,7 +147,7 @@ describe('the rest of the API', () => {
     expect(await response.json()).toEqual({ error: 'not_found' })
   })
 
-  it('has no way to write: POST, PUT and DELETE are not found', async () => {
+  it('has no way to write: POST, PUT and DELETE on the decks are not found', async () => {
     const app = await api()
     for (const method of ['POST', 'PUT', 'DELETE']) {
       const response = await app.request('/decks', { method })
@@ -154,7 +157,7 @@ describe('the rest of the API', () => {
 
   it('answers 500 without details when the database fails', async () => {
     db = await openLocalDatabase(':memory:')
-    const app = createApp({ db, origins: [] })
+    const app = createApp({ db, origins: [], pepper: testPepper })
     db.close()
     const quiet = console.error
     console.error = () => {}
@@ -182,14 +185,27 @@ describe('CORS', () => {
     expect(response.headers.get('access-control-allow-origin')).toBeNull()
   })
 
-  it('answers a preflight from an allowed origin, for GET only', async () => {
+  it('answers a preflight from an allowed origin, for GET and POST and the codes header', async () => {
     const response = await (await api()).request('/decks', {
       method: 'OPTIONS',
-      headers: { Origin: testOrigin, 'Access-Control-Request-Method': 'GET' },
+      headers: {
+        Origin: testOrigin,
+        'Access-Control-Request-Method': 'GET',
+        'Access-Control-Request-Headers': 'tidslinje-codes',
+      },
     })
     expect(response.status).toBe(204)
     expect(response.headers.get('access-control-allow-origin')).toBe(testOrigin)
-    expect(response.headers.get('access-control-allow-methods')).toBe('GET')
+    expect(response.headers.get('access-control-allow-methods')).toBe('GET,POST')
+    expect(response.headers.get('access-control-allow-headers')).toBe('Content-Type,Tidslinje-Codes')
+  })
+
+  it('does not answer a preflight from another origin', async () => {
+    const response = await (await api()).request('/codes/check', {
+      method: 'OPTIONS',
+      headers: { Origin: 'https://example.com', 'Access-Control-Request-Method': 'POST' },
+    })
+    expect(response.headers.get('access-control-allow-origin')).toBeNull()
   })
 })
 
@@ -197,12 +213,12 @@ describe('serving on this machine', () => {
   it('answers over HTTP and stops again', async () => {
     const seeded = await seededApp()
     db = seeded.db
-    const server = await serveLocal({ db, port: 0, origins: [testOrigin] })
+    const server = await serveLocal({ db, port: 0, origins: [testOrigin], pepper: testPepper })
     try {
       const response = await fetch(`${server.url}/decks`, { headers: { Origin: testOrigin } })
       expect(response.status).toBe(200)
       expect(response.headers.get('access-control-allow-origin')).toBe(testOrigin)
-      expect(((await response.json()) as { decks: DeckJson[] }).decks).toHaveLength(1)
+      expect(((await response.json()) as { decks: DeckJson[] }).decks).toHaveLength(2)
     } finally {
       await server.close()
     }
